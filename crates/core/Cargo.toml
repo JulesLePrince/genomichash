@@ -1,0 +1,7 @@
+# crates/core/Cargo.toml
+[package]
+name    = "genomichash-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]

@@ -1,0 +1,10 @@
+# crates/core/Cargo.toml
+[package]
+name    = "genomichash-sketching"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+genomichash-core = { path = "../core" }
+rand = { workspace = true }
+ahash = { workspace = true }

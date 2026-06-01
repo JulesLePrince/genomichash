@@ -1,0 +1,13 @@
+[package]
+name    = "genomichash-test"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "test_exec"
+path = "src/main.rs"
+
+[dependencies]
+genomichash-core = { path = "../core" }
+genomichash-sketching = { path = "../sketching" }
+seq-genemutator = { path = "../seq_genemutator" }

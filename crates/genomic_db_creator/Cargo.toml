@@ -1,0 +1,16 @@
+[package]
+name    = "genomichash-db-creator"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "db_creator"
+path = "src/main.rs"
+
+[dependencies]
+genomichash-core = { path = "../core" }
+genomichash-sketching = { path = "../sketching" }
+seq-genemutator = { path = "../seq_genemutator" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+indicatif = { workspace = true }
