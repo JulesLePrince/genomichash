@@ -13,4 +13,5 @@ genomichash-sketching = { path = "../sketching" }
 seq-genemutator = { path = "../seq_genemutator" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+rayon = { workspace = true }
 indicatif = { workspace = true }

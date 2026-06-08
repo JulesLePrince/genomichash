@@ -16,7 +16,7 @@ fn hash_u64_with_mask(value: u64, mask: u64, k: usize) -> u64 {
     // ahash expects four u64 seeds to initialize its state.
     // We can just pass our single seed across all four slots.
     let t = value ^ mask;
-    return (t << 2 * (32 - k)) >> 2 * (32 - k);
+    return t
 }
 
 pub fn get_lexichash_sketcher(k: usize, nb_hashes: usize) -> LexicHashSketcher {

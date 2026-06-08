@@ -1,7 +1,9 @@
 use std::fs::File;
 use std::io::{Read, BufReader};
+use crate::byte_sequence::ByteSequence;
 use crate::utils::base_char_to_packed;
 use crate::kmer::Kmer;
+use std::collections::HashSet;
 
 #[derive(Debug)]
 pub struct PackedSequence {
@@ -21,32 +23,18 @@ pub struct KmerIter<'a> {
 }
 
 impl PackedSequence {
-    pub fn from_fasta_file(file_path: &str) -> Self {
-        let file = File::open(file_path).expect("Couldnt load {file_path}");
-        let mut reader = BufReader::with_capacity(256 * 1024, file);
-        let mut file_content = Vec::new();
-        reader.read_to_end(&mut file_content).expect("Couldnt read {file_path}");
+    pub fn from_byte_sequence(byte_seq: &ByteSequence) -> Self {
         let mut i = 0;
-
-        // Parse header
-        loop {
-            i += 1;
-            if i >= file_content.len() || file_content[i] == 10 {
-                break;
-            }
-        }
-        let genome_id = String::from_utf8_lossy(&file_content[1..i]).into_owned();
-
         // Bitpack the genome
-        i += 1;
-        let remaining_bases = file_content.len() - i;
+        let bytes_vec = &byte_seq.bytes_vec;
+        let remaining_bases = bytes_vec.len() - i;
         let mut packed_bytes = Vec::with_capacity(remaining_bases / 4);
         let mut current_byte = 0u8;
         let mut base_count = 0;
         let mut c = 0;
 
-        while i < file_content.len() {
-            let byte = file_content[i];
+        while i < bytes_vec.len() {
+            let byte = bytes_vec[i];
             if byte != b'\n' && byte != b'\r' {
                 let encoded_base = base_char_to_packed(byte);
                 current_byte |= encoded_base << 2 * c;
@@ -66,10 +54,16 @@ impl PackedSequence {
         }
 
         return Self {
-            id: genome_id,
+            id: byte_seq.id.clone(),
             packed_bytes: packed_bytes,
             total_bases: base_count,
         };
+    }
+
+
+    pub fn from_fasta_file(file_path: &str) -> Self {
+        let bytes_seq = ByteSequence::from_fasta_file(file_path);
+        return Self::from_byte_sequence(&bytes_seq);
     }
 
 
@@ -139,10 +133,18 @@ impl<'a> Iterator for KmerIter<'a> {
 
         Some(current)
     }
+
+
 }
 
 impl PackedSequence {
     pub fn kmers(&self, k: usize) -> KmerIter<'_> {
         KmerIter::new(self, k)
+    }
+
+    pub fn get_kmers_set(&self, k: usize) -> HashSet<u64> {
+        self.kmers(k)
+            .map(|kmer| kmer.inner) // Extract the u64 from each Kmer
+            .collect()              // Gather them into the HashSet<u64>
     }
 }

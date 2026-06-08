@@ -44,7 +44,7 @@ impl MarkovSequenceGenerator {
     }
 }
 
-pub fn get_random_dna_seq(length: usize, id: String) -> ByteSequence {
+pub fn get_random_dna_seq(length: usize, id: &str) -> ByteSequence {
     let initial_probs = [0.25, 0.25, 0.25, 0.25];
     let transition_matrix = [
         [0.15, 0.35, 0.35, 0.15],
@@ -57,6 +57,6 @@ pub fn get_random_dna_seq(length: usize, id: String) -> ByteSequence {
     let dna_sequence = generator.generate(length);
     return ByteSequence {
         bytes_vec: dna_sequence,
-        id: id,
+        id: String::from(id),
     }
 }

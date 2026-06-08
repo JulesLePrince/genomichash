@@ -29,7 +29,8 @@ impl Sketcher for LexicHashSketcher {
         let mut res:Self::SketchT = vec![U64_MAX; self.hash_funcs.len()];
         for kmer in packed_seq.kmers(self.k) {
             for i in 0..(self.hash_funcs.len()) {
-                res[i] = std::cmp::min(res[i], self.hash_funcs[i](&kmer))
+                let tmp = self.hash_funcs[i](&kmer);
+                res[i] = std::cmp::min(res[i], tmp);
             }
         }
         return res;
@@ -49,7 +50,28 @@ impl Sketcher for LexicHashSketcher {
             y.push(r);
         }
 
-        let sum: usize = y.iter().sum();
-        return (sum as f32) / ((n*self.k) as f32);
+        let sum: f32 = y.iter().sum::<usize>() as f32;
+
+        let s: f32 = y.iter().map(|&val| val as f32).sum::<f32>();
+
+        return (s) / (n as f32)
+    }
+}
+
+impl LexicHashSketcher {
+    pub fn get_y(&self, sketch1: &<LexicHashSketcher as Sketcher>::SketchT, sketch2: &<LexicHashSketcher as Sketcher>::SketchT) -> Vec<usize> {
+        let m = 0b11 << 62;
+        let mut y: Vec<usize> = Vec::new();
+        for i in 0..sketch1.len() {
+            let mut r = 0;
+            let mut tmp = (sketch1[i] ^ sketch2[i]) << 2*(32-self.k);
+            while (r < self.k) && ((tmp & m) == 0) {
+                r += 1;
+                tmp = tmp << 2;
+            }
+            y.push(r);
+        }
+
+        return y
     }
 }

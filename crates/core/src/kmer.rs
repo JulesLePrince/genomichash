@@ -1,5 +1,6 @@
 use crate::utils::base_packed_to_char;
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Kmer {
     pub inner: u64,
     pub k: usize,

@@ -75,7 +75,7 @@ pub fn mutate_seq(seq: &ByteSequence, mutation_rate: f32) -> ByteSequence {
         }
     }
 
-    let mut_id = format!("{} mutation (rate = {})",seq.id, mutation_rate);
+    let mut_id = format!("{}_mutation_{mutation_rate:.5}", seq.id);
 
     return ByteSequence { id: mut_id, bytes_vec: res };
 }

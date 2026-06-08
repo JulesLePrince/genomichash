@@ -111,6 +111,7 @@ dependencies = [
  "genomichash-core",
  "genomichash-sketching",
  "indicatif",
+ "rayon",
  "seq-genemutator",
  "serde",
  "serde_json",
