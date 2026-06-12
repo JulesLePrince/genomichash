@@ -6,5 +6,6 @@ edition = "2021"
 
 [dependencies]
 genomichash-core = { path = "../core" }
+seq-genemutator = { path = "../seq_genemutator" }
 rand = { workspace = true }
 ahash = { workspace = true }

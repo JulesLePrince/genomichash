@@ -52,9 +52,7 @@ impl Sketcher for LexicHashSketcher {
 
         let sum: f32 = y.iter().sum::<usize>() as f32;
 
-        let s: f32 = y.iter().map(|&val| val as f32).sum::<f32>();
-
-        return (s) / (n as f32)
+        return (sum) / (n as f32)
     }
 }
 

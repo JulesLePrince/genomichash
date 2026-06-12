@@ -47,10 +47,10 @@ impl MarkovSequenceGenerator {
 pub fn get_random_dna_seq(length: usize, id: &str) -> ByteSequence {
     let initial_probs = [0.25, 0.25, 0.25, 0.25];
     let transition_matrix = [
-        [0.15, 0.35, 0.35, 0.15],
-        [0.20, 0.20, 0.50, 0.10],
-        [0.25, 0.10, 0.30, 0.35],
-        [0.40, 0.10, 0.10, 0.40],
+        [0.25, 0.25, 0.25, 0.25],
+        [0.25, 0.25, 0.25, 0.25],
+        [0.25, 0.25, 0.25, 0.25],
+        [0.25, 0.25, 0.25, 0.25],
     ];
     let mut generator = MarkovSequenceGenerator::new(initial_probs, transition_matrix);
 

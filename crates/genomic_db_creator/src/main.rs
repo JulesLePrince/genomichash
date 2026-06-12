@@ -1,4 +1,5 @@
 use genomichash_core::jaccard_index;
+use genomichash_sketching::fastlexichash_sketch::FastLexicHashSketcher;
 use indicatif::ProgressIterator;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -19,14 +20,8 @@ use std::sync::Arc;
 struct MyData {
     // match your data.json fields exactly
     jaccard_index: f32,
-    minhash10: Vec<u64>,
-    minhash100: Vec<u64>,
-    minhash1000: Vec<u64>,
-    minhash10000: Vec<u64>,
-    lexichash10: Vec<u64>,
-    lexichash100: Vec<u64>,
-    lexichash1000: Vec<u64>,
-    lexichash10000: Vec<u64>,
+    minhash4096: Vec<u64>,
+    lexichash4096: Vec<u64>,
 }
 
 fn extract_mutation_rate(filename: &str) -> Option<f32> {
@@ -126,8 +121,9 @@ fn create_jaccard_indexes(seq_folder_path: &str, k: usize) {
     for entry in &entries {
         let mut_folder = entry.path();
         let mut_seq_path =  mut_folder.join("seq.fasta");
-        let data_path =  mut_folder.join("data.json");
-        if data_path.exists() {
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
+        if mut_seq_path.exists() {
             let mut_seq = PackedSequence::from_fasta_file(mut_seq_path.to_str().expect("Path contains invalid UTF-8"));
             let mut_kmers = mut_seq.get_kmers_set(k);
             let jaccard_index = jaccard_index(&ref_kmers, &mut_kmers);
@@ -149,8 +145,9 @@ fn create_kmer_number(seq_folder_path: &str, k: usize) {
     for entry in &entries {
         let mut_folder = entry.path();
         let mut_seq_path =  mut_folder.join("seq.fasta");
-        let data_path =  mut_folder.join("data.json");
-        if data_path.exists() {
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
+        if mut_seq_path.exists() {
             let mut_seq = PackedSequence::from_fasta_file(mut_seq_path.to_str().expect("Path contains invalid UTF-8"));
             let mut_kmers = mut_seq.get_kmers_set(k);
             let kmer_number = mut_kmers.len();
@@ -175,7 +172,8 @@ fn create_minhashes(seq_folder_path: &str, k: usize, nb_hashes: usize) {
     for entry in &entries {
         let mut_folder = entry.path();
         let mut_seq_path =  mut_folder.join("seq.fasta");
-        let data_path =  mut_folder.join("data.json");
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
         let mutation_path = mut_seq_path.to_str().expect("Path contains invalid UTF-8");
         if mutation_path.contains("mutation") {
             let mut_seq = PackedSequence::from_fasta_file(mutation_path);
@@ -189,9 +187,10 @@ fn create_minhashes(seq_folder_path: &str, k: usize, nb_hashes: usize) {
     }
 }
 
-fn create_lexichashes(seq_folder_path: &str, k: usize, nb_hashes: usize) {
+fn create_lexichashes(seq_folder_path: &str, k: usize, prefix_size: usize) {
+    let nb_hashes = usize::pow(4, prefix_size as u32);
     // Create sketcher
-    let lexichash_sketcher = get_lexichash_sketcher(k, nb_hashes);
+    let lexichash_sketcher = FastLexicHashSketcher::new(prefix_size as u32, k);
 
     let entries: Vec<_> = std::fs::read_dir(seq_folder_path)
         .expect("Couldnt read dir")
@@ -201,7 +200,8 @@ fn create_lexichashes(seq_folder_path: &str, k: usize, nb_hashes: usize) {
     for entry in &entries {
         let mut_folder = entry.path();
         let mut_seq_path =  mut_folder.join("seq.fasta");
-        let data_path =  mut_folder.join("data.json");
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
         let mutation_path = mut_seq_path.to_str().expect("Path contains invalid UTF-8");
         if mut_seq_path.exists() {
             let mut_seq = PackedSequence::from_fasta_file(mutation_path);
@@ -230,28 +230,24 @@ fn create_minhash_scores(seq_folder_path: &str, k: usize, nb_hashes: usize) {
 
     // Loading ref kmers
     let ref_seq_path = ref_entry.path();
-    let ref_json_path = ref_seq_path.join("data.json");
+    let ref_file_name = format!("data{k}.json");
+    let ref_json_path = ref_seq_path.join(ref_file_name);
     let ref_data_content = fs::read_to_string(ref_json_path).expect("Failed to read file");
     let ref_data: MyData = serde_json::from_str(&ref_data_content).expect("Failed to parse JSON");
     let ref_minhash = match nb_hashes {
-        10 => &ref_data.minhash10,
-        100 => &ref_data.minhash100,
-        1000 => &ref_data.minhash1000,
-        10000 => &ref_data.minhash10000,
+        4096 => &ref_data.minhash4096,
         _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
     };
 
     for entry in &entries {
         let mut_folder = entry.path();
-        let data_path =  mut_folder.join("data.json");
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
         if data_path.exists() {
             let data_content = fs::read_to_string(&data_path).expect("Failed to read file");
             let data: MyData = serde_json::from_str(&data_content).expect("Failed to parse JSON");
             let minhash = match nb_hashes {
-                10 => &data.minhash10,
-                100 => &data.minhash100,
-                1000 => &data.minhash1000,
-                10000 => &data.minhash10000,
+                4096 => &data.minhash4096,
                 _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
             };
             let score = minhash_sketcher.decode(ref_minhash, minhash);
@@ -265,7 +261,8 @@ fn create_minhash_scores(seq_folder_path: &str, k: usize, nb_hashes: usize) {
     }
 }
 
-fn create_lexichash_scores(seq_folder_path: &str, k: usize, nb_hashes: usize) {
+fn create_lexichash_scores(seq_folder_path: &str, k: usize, prefix_size: usize) {
+    let nb_hashes = usize::pow(4, prefix_size as u32);
     let lexichash_sketcher = get_lexichash_sketcher(k, nb_hashes);
 
     let entries: Vec<_> = std::fs::read_dir(seq_folder_path)
@@ -280,28 +277,26 @@ fn create_lexichash_scores(seq_folder_path: &str, k: usize, nb_hashes: usize) {
 
     // Loading ref kmers
     let ref_seq_path = ref_entry.path();
-    let ref_json_path = ref_seq_path.join("data.json");
+
+
+    let ref_file_name = format!("data{k}.json");
+    let ref_json_path = ref_seq_path.join(ref_file_name);
     let ref_data_content = fs::read_to_string(ref_json_path).expect("Failed to read file");
     let ref_data: MyData = serde_json::from_str(&ref_data_content).expect("Failed to parse JSON");
     let ref_lexichash = match nb_hashes {
-        10 => &ref_data.lexichash10,
-        100 => &ref_data.lexichash100,
-        1000 => &ref_data.lexichash1000,
-        10000 => &ref_data.lexichash10000,
+        4096 => &ref_data.lexichash4096,
         _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
     };
 
     for entry in &entries {
         let mut_folder = entry.path();
-        let data_path =  mut_folder.join("data.json");
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
         if data_path.exists() {
             let data_content = fs::read_to_string(&data_path).expect("Failed to read file");
             let data: MyData = serde_json::from_str(&data_content).expect("Failed to parse JSON");
             let lexichash = match nb_hashes {
-                10 => &data.lexichash10,
-                100 => &data.lexichash100,
-                1000 => &data.lexichash1000,
-                10000 => &data.lexichash10000,
+                4096 => &data.lexichash4096,
                 _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
             };
             let score = lexichash_sketcher.decode(ref_lexichash, lexichash);
@@ -315,7 +310,8 @@ fn create_lexichash_scores(seq_folder_path: &str, k: usize, nb_hashes: usize) {
     }
 }
 
-fn create_lexichash_y(seq_folder_path: &str, k: usize, nb_hashes: usize) {
+fn create_lexichash_y(seq_folder_path: &str, k: usize, prefix_size: usize) {
+    let nb_hashes = usize::pow(4, prefix_size as u32);
     let lexichash_sketcher = get_lexichash_sketcher(k, nb_hashes);
 
     let entries: Vec<_> = std::fs::read_dir(seq_folder_path)
@@ -330,28 +326,24 @@ fn create_lexichash_y(seq_folder_path: &str, k: usize, nb_hashes: usize) {
 
     // Loading ref kmers
     let ref_seq_path = ref_entry.path();
-    let ref_json_path = ref_seq_path.join("data.json");
+    let ref_file_name = format!("data{k}.json");
+    let ref_json_path = ref_seq_path.join(ref_file_name);
     let ref_data_content = fs::read_to_string(ref_json_path).expect("Failed to read file");
     let ref_data: MyData = serde_json::from_str(&ref_data_content).expect("Failed to parse JSON");
     let ref_lexichash = match nb_hashes {
-        10 => &ref_data.lexichash10,
-        100 => &ref_data.lexichash100,
-        1000 => &ref_data.lexichash1000,
-        10000 => &ref_data.lexichash10000,
+        4096 => &ref_data.lexichash4096,
         _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
     };
 
     for entry in &entries {
         let mut_folder = entry.path();
-        let data_path =  mut_folder.join("data.json");
+        let file_name = format!("data{k}.json");
+        let data_path =  mut_folder.join(file_name);
         if data_path.exists() {
             let data_content = fs::read_to_string(&data_path).expect("Failed to read file");
             let data: MyData = serde_json::from_str(&data_content).expect("Failed to parse JSON");
             let lexichash = match nb_hashes {
-                10 => &data.lexichash10,
-                100 => &data.lexichash100,
-                1000 => &data.lexichash1000,
-                10000 => &data.lexichash10000,
+                4096 => &data.lexichash4096,
                 _ => panic!("Unsupported nb_hashes value: {nb_hashes}. Must be 10, 100, 1000, or 10000."),
             };
             let y = lexichash_sketcher.get_y(ref_lexichash, lexichash);
@@ -368,46 +360,54 @@ fn create_lexichash_y(seq_folder_path: &str, k: usize, nb_hashes: usize) {
 
 fn main() {
     let db_path = "/Users/julesleprince/Documents/cours/1A/stage/genomic-process/db";
-    let k = 20;
     let nb_seqs = 10;
-    let nb_hashes_values = [10, 100, 1_000, 10_000];
+    let nb_hashes_values = [4096];
+    let k_values = [31, 25, 21, 15, 11, 5];
 
-
-    let pb = Arc::new(ProgressBar::new((nb_seqs) as u64)); // 3..11 = 8 items
+    let pb = Arc::new(ProgressBar::new((nb_seqs*k_values.len()) as u64)); // 3..11 = 8 items
     pb.set_style(ProgressStyle::default_bar()
         .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {pos}/{len} ({eta})")
         .unwrap()
         .progress_chars("#>-"));
 
-    (1..(nb_seqs+1)).into_par_iter().for_each(|i| {
-        let seq_name = format!("seq_{i}");
-        // Create random sequence and  mutations
-        // create_random_mutations(&db_path, 100_000, &seq_name);
-        let seq_path = format!("{db_path}/{seq_name}");
+    for k in k_values {
+        (1..(nb_seqs+1)).into_par_iter().for_each(|i| {
+            let seq_name = format!("seq_{i}");
+            // Create random sequence and  mutations
+            // create_random_mutations(&db_path, 100_000, &seq_name);
+            let seq_path = format!("{db_path}/{seq_name}");
 
-        // Create Jaccard Indexes for the seq i & mutations and store it in data.jsons
-        create_jaccard_indexes(&seq_path, k);
-        // create_kmer_number(&seq_path, k);
+            // Create Jaccard Indexes for the seq i & mutations and store it in data.jsons
+            // create_jaccard_indexes(&seq_path, k);
+            // create_kmer_number(&seq_path, k);
 
-        // // Create MinHash and store it in data.json
-        // for nb_hashes in nb_hashes_values {
-        //     create_minhashes(&seq_path, k, nb_hashes);
-        // }
+            // Create MinHash and store it in data.json
+            for nb_hashes in nb_hashes_values {
+                create_minhashes(&seq_path, k, nb_hashes);
+            }
 
-        // // Create minHash scores
-        // for nb_hashes in nb_hashes_values {
-        //     create_minhash_scores(&seq_path, k, nb_hashes);
-        // }
+            // Create LexicHash and store it in data.json
+            // for nb_hashes in nb_hashes_values {
+            //     let prefix_size = (nb_hashes as u32).ilog(4) as usize;
+            //     create_lexichashes(&seq_path, k, prefix_size);
+            // }
 
-        // Create LexicHash and store it in data.json
-        // for nb_hashes in nb_hashes_values {
-        //     create_lexichashes(&seq_path, k, nb_hashes);
-        // }
+            // Create minHash scores
+            for nb_hashes in nb_hashes_values {
+                create_minhash_scores(&seq_path, k, nb_hashes);
+            }
 
-        // // Create LexicHash scores
-        // for nb_hashes in nb_hashes_values {
-        //     create_lexichash_y(&seq_path, k, nb_hashes);
-        // }
-        // pb.inc(1);
-    });
+            // Create LexicHash scores
+            // for nb_hashes in nb_hashes_values {
+            //     let prefix_size = (nb_hashes as u32).ilog(4) as usize;
+            //     create_lexichash_y(&seq_path, k, prefix_size);
+            // }
+
+            // for nb_hashes in nb_hashes_values {
+            //     let prefix_size = (nb_hashes as u32).ilog(4) as usize;
+            //     create_lexichash_scores(&seq_path, k, prefix_size);
+            // }
+            pb.inc(1);
+        });
+    }
 }

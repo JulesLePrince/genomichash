@@ -124,6 +124,7 @@ dependencies = [
  "ahash",
  "genomichash-core",
  "rand",
+ "seq-genemutator",
 ]
 
 [[package]]
